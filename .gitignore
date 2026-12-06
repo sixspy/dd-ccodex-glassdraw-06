@@ -1,5 +1,15 @@
-__pycache__/
+﻿__pycache__/
 .venv/
 data/*.db
 *.pyc
 .pytest_cache/
+node_modules/
+tests/js_harness/node_modules/
+venv/
+**/__pycache__/
+data/test_*.db
+*.db
+**/*.db
+**/*.bak
+logs/
+evidence/

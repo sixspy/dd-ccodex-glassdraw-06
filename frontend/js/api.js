@@ -68,6 +68,18 @@
       runCurves(runId) {
         return request("/api/v1/anneal/runs/" + runId + "/curves");
       },
+      runState(runId) {
+        return request("/api/v1/anneal/runs/" + runId + "/state");
+      },
+      chronicle(runId) {
+        return request("/api/v1/anneal/runs/" + runId + "/chronicle");
+      },
+      setFanFeedback(runId, fanFeedbackOk) {
+        return request("/api/v1/anneal/runs/" + runId + "/fan-feedback", {
+          method: "POST",
+          body: JSON.stringify({ fan_feedback_ok: fanFeedbackOk }),
+        });
+      },
       saveSegment(runId, seg) {
         return request("/api/v1/anneal/runs/" + runId + "/segments", {
           method: "PUT",

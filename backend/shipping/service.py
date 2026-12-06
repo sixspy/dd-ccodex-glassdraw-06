@@ -10,18 +10,49 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime(UTC_FMT)
 
 
+def _anneal_gate(lot: dict[str, Any]) -> dict[str, Any]:
+    """出窑/转移视角的退火段程门禁：未被允许的程控不得让管子标成可转移。"""
+    if not lot.get("run_id"):
+        return {"anneal_transferable": None, "anneal_gate_reason": "未关联退火机次"}
+    fan_ok = int(lot.get("run_fan_feedback_ok") if lot.get("run_fan_feedback_ok") is not None else 1)
+    current = lot.get("run_current_segment_no")
+    unfinished = int(lot.get("run_unfinished_segments") or 0)
+    if fan_ok == 0:
+        return {
+            "anneal_transferable": False,
+            "anneal_gate_reason": "冷却风机反馈断，下一段程控未放行，管子不得转移",
+        }
+    if unfinished > 0:
+        return {
+            "anneal_transferable": False,
+            "anneal_gate_reason": f"退火段程未走完（权威段号第 {current} 段，尚有 {unfinished} 段未结束）",
+        }
+    return {"anneal_transferable": True, "anneal_gate_reason": "退火段程已走完"}
+
+
 def list_lots(status: str | None = None) -> list[dict[str, Any]]:
     conn = get_connection()
     try:
         sql = """
-        SELECT l.*, s.slot_code, r.run_code
+        SELECT l.*, s.slot_code, r.run_code,
+               r.current_segment_no AS run_current_segment_no,
+               r.fan_feedback_ok AS run_fan_feedback_ok,
+               (SELECT MAX(c.segment_no) FROM anneal_curves c
+                 WHERE c.run_id = l.run_id) AS run_max_segment_no,
+               (SELECT COUNT(*) FROM anneal_curves c
+                 WHERE c.run_id = l.run_id
+                   AND c.segment_status NOT IN ('logged', 'finished')) AS run_unfinished_segments
         FROM ship_lots l
         LEFT JOIN kiln_slots s ON s.id = l.slot_id
         LEFT JOIN furnace_runs r ON r.id = l.run_id
         """
         if status:
-            return fetch_all(conn, sql + " WHERE l.ship_status = ? ORDER BY l.id DESC", (status,))
-        return fetch_all(conn, sql + " ORDER BY l.id DESC LIMIT 200")
+            rows = fetch_all(conn, sql + " WHERE l.ship_status = ? ORDER BY l.id DESC", (status,))
+        else:
+            rows = fetch_all(conn, sql + " ORDER BY l.id DESC LIMIT 200", ())
+        for lot in rows:
+            lot.update(_anneal_gate(lot))
+        return rows
     finally:
         conn.close()
 
@@ -215,9 +246,18 @@ def shipping_dashboard() -> dict[str, Any]:
         stamped = fetch_one(conn, "SELECT COUNT(*) AS c FROM ship_lots WHERE stamp_applied = 1")
         in_kiln = fetch_one(conn, "SELECT COUNT(*) AS c FROM ship_lots WHERE ship_status = 'in_kiln'")
         slots = fetch_all(conn, "SELECT slot_code, occupied_count, capacity_tubes FROM kiln_slots")
+        blocked_lots = fetch_one(
+            conn,
+            """
+            SELECT COUNT(*) AS c FROM ship_lots l
+            LEFT JOIN furnace_runs r ON r.id = l.run_id
+            WHERE r.fan_feedback_ok = 0
+            """,
+        )
         return {
             "stamped_lots": stamped["c"] if stamped else 0,
             "in_kiln_lots": in_kiln["c"] if in_kiln else 0,
+            "blocked_program_lots": blocked_lots["c"] if blocked_lots else 0,
             "slots": slots,
         }
     finally:

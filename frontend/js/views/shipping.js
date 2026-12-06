@@ -51,6 +51,16 @@
 
       onMounted(load);
 
+      function gateCell(l) {
+        if (l.anneal_transferable === true) {
+          return h("span", { class: "badge ok", title: l.anneal_gate_reason || "" }, "段程已走完·可转移");
+        }
+        if (l.anneal_transferable === false) {
+          return h("span", { class: "badge err", title: l.anneal_gate_reason || "" }, l.anneal_gate_reason || "段程未放行");
+        }
+        return h("span", { class: "badge" }, l.anneal_gate_reason || "—");
+      }
+
       return function render() {
         return h("div", {}, [
           h("h2", { class: "page-title" }, "出窑合格"),
@@ -91,14 +101,16 @@
           h("div", { class: "card" }, [
             h(
               "table",
-              { class: "data" },
+              { class: "data", "data-table": "shipping-lots" },
               h("thead", {}, [
                 h("tr", {}, [
                   h("th", {}, "批次"),
+                  h("th", {}, "关联机次"),
                   h("th", {}, "入窑"),
                   h("th", {}, "出窑"),
                   h("th", {}, "应力"),
                   h("th", {}, "合格章"),
+                  h("th", {}, "退火段程/转移门禁"),
                   h("th", {}, "状态"),
                 ]),
               ]),
@@ -108,10 +120,12 @@
                 lots.value.map(function (l) {
                   return h("tr", { key: l.id }, [
                     h("td", {}, l.lot_code),
+                    h("td", {}, l.run_code || "—"),
                     h("td", {}, l.in_tube_count),
                     h("td", {}, l.out_tube_count != null ? l.out_tube_count : "—"),
                     h("td", {}, l.stress_checked ? "已检" : "未检"),
                     h("td", {}, l.stamp_applied ? "已盖" : "未盖"),
+                    h("td", {}, gateCell(l)),
                     h("td", {}, l.ship_status),
                   ]);
                 })

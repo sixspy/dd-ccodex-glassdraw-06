@@ -1,0 +1,11 @@
+{
+  "name": "gd-f06-page-harness",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Node+jsdom render harness for glassdraw-06 page acceptance tests",
+  "dependencies": {
+    "jsdom": "^24.1.3",
+    "vue": "^3.4.21"
+  }
+}

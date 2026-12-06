@@ -11,6 +11,28 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS maint_plates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plate_code TEXT NOT NULL UNIQUE,
+    furnace_lane TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    placed_at TEXT NOT NULL,
+    lifted_at TEXT,
+    active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS kiln_slots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slot_code TEXT NOT NULL UNIQUE,
+    zone TEXT NOT NULL,
+    capacity_tubes INTEGER NOT NULL DEFAULT 120,
+    occupied_count INTEGER NOT NULL DEFAULT 0,
+    cooling_lane INTEGER NOT NULL DEFAULT 0,
+    lock_token TEXT,
+    lock_owner TEXT,
+    lock_expires_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS furnace_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     run_code TEXT NOT NULL UNIQUE,
@@ -24,6 +46,9 @@ CREATE TABLE IF NOT EXISTS furnace_runs (
     closed_at TEXT,
     operator_id INTEGER,
     notes TEXT,
+    current_segment_no INTEGER NOT NULL DEFAULT 1,
+    fan_feedback_ok INTEGER NOT NULL DEFAULT 1,
+    fan_feedback_at TEXT,
     FOREIGN KEY (operator_id) REFERENCES users(id)
 );
 
@@ -35,9 +60,25 @@ CREATE TABLE IF NOT EXISTS anneal_curves (
     setpoint_celsius REAL NOT NULL,
     cool_rate_c_per_min REAL NOT NULL,
     segment_status TEXT NOT NULL DEFAULT 'pending',
-  fan_feedback_ok INTEGER NOT NULL DEFAULT 1,
+    fan_feedback_ok INTEGER NOT NULL DEFAULT 1,
     logged_to_kiln INTEGER NOT NULL DEFAULT 0,
+    started_at TEXT,
     UNIQUE(run_id, segment_no),
+    FOREIGN KEY (run_id) REFERENCES furnace_runs(id)
+);
+
+-- 编年审计：开段/拦截/风机反馈/段结束等段控事件的唯一留痕表。
+-- 甲写路径下只有受风机门禁的段控事务能写 segment_opened；
+-- segment_blocked 记录被拦下的开段请求，绝不推进段号。
+CREATE TABLE IF NOT EXISTS segment_chronicles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER NOT NULL,
+    segment_no INTEGER,
+    event_type TEXT NOT NULL,
+    fan_feedback_ok INTEGER,
+    actor TEXT,
+    detail_json TEXT,
+    created_at TEXT NOT NULL,
     FOREIGN KEY (run_id) REFERENCES furnace_runs(id)
 );
 
@@ -52,18 +93,6 @@ CREATE TABLE IF NOT EXISTS wall_gauges (
     inspector_id INTEGER,
     remark TEXT,
     FOREIGN KEY (inspector_id) REFERENCES users(id)
-);
-
-CREATE TABLE IF NOT EXISTS kiln_slots (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slot_code TEXT NOT NULL UNIQUE,
-    zone TEXT NOT NULL,
-    capacity_tubes INTEGER NOT NULL DEFAULT 120,
-    occupied_count INTEGER NOT NULL DEFAULT 0,
-    cooling_lane INTEGER NOT NULL DEFAULT 0,
-    lock_token TEXT,
-    lock_owner TEXT,
-    lock_expires_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS ship_lots (
@@ -96,16 +125,6 @@ CREATE TABLE IF NOT EXISTS stress_stamps (
     FOREIGN KEY (stamper_id) REFERENCES users(id)
 );
 
-CREATE TABLE IF NOT EXISTS maint_plates (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    plate_code TEXT NOT NULL UNIQUE,
-    furnace_lane TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    placed_at TEXT NOT NULL,
-    lifted_at TEXT,
-    active INTEGER NOT NULL DEFAULT 1
-);
-
 CREATE TABLE IF NOT EXISTS mutex_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     resource_key TEXT NOT NULL,
@@ -129,13 +148,14 @@ CREATE TABLE IF NOT EXISTS shadow_holds (
 
 TABLE_NAMES = [
     "users",
+    "maint_plates",
+    "kiln_slots",
     "furnace_runs",
     "anneal_curves",
+    "segment_chronicles",
     "wall_gauges",
-    "kiln_slots",
     "ship_lots",
     "stress_stamps",
-    "maint_plates",
     "mutex_events",
     "shadow_holds",
 ]

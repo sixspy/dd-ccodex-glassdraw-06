@@ -19,7 +19,10 @@ def acquire_slot(body: SlotLockBody, authorization: str | None = Header(default=
     session = _require_session(authorization)
     result = try_acquire_slot_lock(body.slot_code, session["username"], body.ttl_seconds)
     if not result.get("ok"):
-        raise HTTPException(status_code=409, detail=result.get("reason", "占用失败"))
+        detail = result.get("reason", "占用失败")
+        if result.get("holder"):
+            detail = f"{detail}（当前持有人：{result['holder']}）"
+        raise HTTPException(status_code=409, detail=detail)
     return result
 
 

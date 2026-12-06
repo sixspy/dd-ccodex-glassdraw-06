@@ -78,7 +78,7 @@
                   form.value.furnace_lane = e.target.value;
                 },
               },
-              ["一号线", "二号线", "三号线"].map(function (l) {
+              ["一号线", "二号线", "三号线", "六号线"].map(function (l) {
                 return h("option", { value: l }, l);
               })
             ),
@@ -136,6 +136,17 @@
         return h("tr", {}, [h("th", {}, k), h("td", {}, v)]);
       }
 
+      function segmentCell(r) {
+        const no = r.current_segment_no == null ? 1 : Number(r.current_segment_no);
+        const fanBroken = Number(r.fan_feedback_ok) === 0;
+        return h("td", {}, [
+          h("span", { class: "seg-no" }, "第 " + no + " 段"),
+          fanBroken
+            ? h("span", { class: "badge err", style: "margin-left:0.4rem" }, "风机断")
+            : h("span", { class: "badge ok", style: "margin-left:0.4rem" }, "风机正常"),
+        ]);
+      }
+
       return function render() {
         return h("div", {}, [
           h("h2", { class: "page-title" }, "炉温开次向导"),
@@ -158,17 +169,18 @@
               ? h("button", { onClick: next }, "下一步")
               : h("button", { onClick: submitRun }, "确认开次"),
           ]),
-          h("h3", {}, "在运机次"),
+          h("h3", {}, "在运机次（段号与退火曲线/总览看板同口径）"),
           h("div", { class: "card" }, [
             h(
               "table",
-              { class: "data" },
+              { class: "data", "data-table": "furnace-runs" },
               h("thead", {}, [
                 h("tr", {}, [
                   h("th", {}, "机次号"),
                   h("th", {}, "炉线"),
                   h("th", {}, "目标温"),
                   h("th", {}, "峰值"),
+                  h("th", {}, "当前段"),
                   h("th", {}, "状态"),
                 ]),
               ]),
@@ -176,11 +188,12 @@
                 "tbody",
                 {},
                 runs.value.map(function (r) {
-                  return h("tr", { key: r.id }, [
+                  return h("tr", { key: r.id, "data-run-code": r.run_code }, [
                     h("td", {}, r.run_code),
                     h("td", {}, r.furnace_lane),
                     h("td", {}, r.target_celsius),
                     h("td", {}, r.actual_peak_celsius != null ? r.actual_peak_celsius : "—"),
+                    segmentCell(r),
                     h("td", {}, r.batch_status),
                   ]);
                 })

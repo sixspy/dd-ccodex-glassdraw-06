@@ -67,7 +67,10 @@
       "opened_at": "2026-04-03T06:00:00Z",
       "closed_at": null,
       "operator_id": 1,
-      "notes": "硼硅常规规格"
+      "notes": "硼硅常规规格",
+      "current_segment_no": 2,
+      "fan_feedback_ok": 1,
+      "fan_feedback_at": "2026-04-03T07:58:00Z"
     },
     {
       "id": 2,
@@ -81,7 +84,10 @@
       "opened_at": "2026-04-02T14:00:00Z",
       "closed_at": "2026-04-02T22:00:00Z",
       "operator_id": 1,
-      "notes": "已结批"
+      "notes": "已结批",
+      "current_segment_no": 1,
+      "fan_feedback_ok": 1,
+      "fan_feedback_at": "2026-04-02T14:05:00Z"
     }
   ],
   "anneal_curves": [
@@ -94,7 +100,8 @@
       "cool_rate_c_per_min": 0.8,
       "segment_status": "logged",
       "fan_feedback_ok": 1,
-      "logged_to_kiln": 1
+      "logged_to_kiln": 1,
+      "started_at": "2026-04-03T06:05:00Z"
     },
     {
       "id": 2,
@@ -105,7 +112,8 @@
       "cool_rate_c_per_min": 0.5,
       "segment_status": "running",
       "fan_feedback_ok": 1,
-      "logged_to_kiln": 0
+      "logged_to_kiln": 0,
+      "started_at": "2026-04-03T07:00:00Z"
     },
     {
       "id": 3,
@@ -116,7 +124,8 @@
       "cool_rate_c_per_min": 0.3,
       "segment_status": "pending",
       "fan_feedback_ok": 1,
-      "logged_to_kiln": 0
+      "logged_to_kiln": 0,
+      "started_at": null
     }
   ],
   "wall_gauges": [

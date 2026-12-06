@@ -24,9 +24,11 @@ def _hash_password(raw: str) -> str:
 
 def get_connection() -> sqlite3.Connection:
     Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    # timeout + busy_timeout：开段事务与风机反馈写入并发时，写锁等待而非立刻 SQLITE_BUSY
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 15000")
     return conn
 
 
@@ -43,9 +45,43 @@ def db_session() -> Generator[sqlite3.Connection, None, None]:
         conn.close()
 
 
+def _migrate_schema(conn: sqlite3.Connection) -> None:
+    """对旧版数据库做幂等补列/回填（CREATE TABLE IF NOT EXISTS 不会给已有表加列）。"""
+    run_cols = {r[1] for r in conn.execute("PRAGMA table_info(furnace_runs)").fetchall()}
+    run_columns = [
+        ("current_segment_no",
+         "ALTER TABLE furnace_runs ADD COLUMN current_segment_no INTEGER NOT NULL DEFAULT 1"),
+        ("fan_feedback_ok",
+         "ALTER TABLE furnace_runs ADD COLUMN fan_feedback_ok INTEGER NOT NULL DEFAULT 1"),
+        ("fan_feedback_at",
+         "ALTER TABLE furnace_runs ADD COLUMN fan_feedback_at TEXT"),
+    ]
+    for col, ddl in run_columns:
+        if col not in run_cols:
+            conn.execute(ddl)
+
+    curve_cols = {r[1] for r in conn.execute("PRAGMA table_info(anneal_curves)").fetchall()}
+    if "started_at" not in curve_cols:
+        conn.execute("ALTER TABLE anneal_curves ADD COLUMN started_at TEXT")
+
+    # 权威段号回填：取该机次已进入 running/finished/logged 的最大段号；
+    # 没有任何已启动段时回到 1。
+    conn.execute(
+        """
+        UPDATE furnace_runs
+        SET current_segment_no = COALESCE(
+            (SELECT MAX(c.segment_no) FROM anneal_curves c
+             WHERE c.run_id = furnace_runs.id
+               AND c.segment_status IN ('running', 'finished', 'logged')),
+            1)
+        """
+    )
+
+
 def init_database(force_seed: bool = False) -> None:
     with db_session() as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate_schema(conn)
         cur = conn.execute("SELECT COUNT(*) AS c FROM users")
         count = int(cur.fetchone()["c"])
         if count == 0 or force_seed:
@@ -63,6 +99,7 @@ def _load_seed(conn: sqlite3.Connection) -> None:
         "kiln_slots",
         "furnace_runs",
         "anneal_curves",
+        "segment_chronicles",
         "wall_gauges",
         "ship_lots",
         "stress_stamps",
